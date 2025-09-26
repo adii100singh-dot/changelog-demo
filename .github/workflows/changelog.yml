@@ -6,7 +6,9 @@ on:
       - develop
       - pre
       - main
-
+permissions:
+  contents: write   # ✅ allows workflow to push commits
+  pull-requests: write
 jobs:
   changelog:
     runs-on: ubuntu-latest
