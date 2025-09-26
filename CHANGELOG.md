@@ -6,7 +6,7 @@ This changelog is automatically updated when PRs are merged into `develop`, `pre
 ---
 
 ## 🚀 Highlights (manual section)
-- Add your own notes here
+- Adarsh Singh
 
 ---
 
