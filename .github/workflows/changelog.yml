@@ -1,0 +1,69 @@
+name: Update Changelog on Merge
+
+on:
+  push:
+    branches:
+      - develop
+      - pre
+      - main
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get last merged PR number
+        id: pr
+        run: |
+          PR_NUMBER=$(git log -1 --pretty=%s | grep -oE "#[0-9]+" | tr -d '#')
+          echo "pr_number=$PR_NUMBER" >> $GITHUB_OUTPUT
+
+      - name: Get PR author
+        if: steps.pr.outputs.pr_number != ''
+        id: pr_author
+        run: |
+          AUTHOR=$(gh pr view ${{ steps.pr.outputs.pr_number }} --json author --jq '.author.login')
+          echo "author=$AUTHOR" >> $GITHUB_OUTPUT
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate new changelog section
+        id: changelog
+        uses: TriPSs/conventional-changelog-action@v5
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          output-file: temp-changelog.md
+          skip-version-file: true
+          skip-commit: true
+          preset: conventionalcommits
+
+      - name: Insert PR author into changelog
+        run: |
+          if [ -n "${{ steps.pr_author.outputs.author }}" ]; then
+            echo -e "\n> 👤 PR raised by @${{ steps.pr_author.outputs.author }}" >> temp-changelog.md
+          fi
+
+      - name: Insert generated changelog into CHANGELOG.md
+        run: |
+          start=$(grep -n "<!-- AUTO-CHANGELOG-START -->" CHANGELOG.md | cut -d: -f1)
+          end=$(grep -n "<!-- AUTO-CHANGELOG-END -->" CHANGELOG.md | cut -d: -f1)
+
+          head -n $start CHANGELOG.md > new-CHANGELOG.md
+          echo "" >> new-CHANGELOG.md
+          cat temp-changelog.md >> new-CHANGELOG.md
+          tail -n +$end CHANGELOG.md >> new-CHANGELOG.md
+
+          mv new-CHANGELOG.md CHANGELOG.md
+
+      - name: Commit and push updated changelog
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "chore: update changelog after merge into ${{ github.ref_name }}" || echo "No changes to commit"
+          git push
